@@ -56,7 +56,3 @@ Open the local URL printed by Vite. Camera controls require localhost or HTTPS.
 Run `npm run build` and use `npm run preview` to check the production build. Upload the contents of `dist/` to a static host such as Cloudflare Pages.
 
 For GitHub Pages, select **GitHub Actions** under **Settings → Pages**, then run **Deploy Christmas Tree to GitHub Pages** from the **Actions** tab.
-
-## Credits
-
-The particle tree draws inspiration from [ZekangLi-Zico/Christmas-Tree](https://github.com/ZekangLi-Zico/Christmas-Tree).
