@@ -19,7 +19,8 @@ export function palette(theme: Theme) {
   const tone = (pink: string, blue: string, purple: string, white: string, evergreen: string) =>
     green ? evergreen :
     silver ? white : lavender ? purple : theme === 'babyblue' ? blue : pink;
-  return { theme, green, silver, lavender, pastel: theme !== 'pink', dense: green || lavender || silver, tone };
+  const ribbon = tone('#ffdeb8', '#f5f8ff', '#fff0f8', '#ffdee2', '#f5d697');
+  return { theme, ribbon, green, silver, lavender, pastel: theme !== 'pink', dense: green || lavender || silver, tone };
 }
 
 export function usePalette() {

@@ -41,7 +41,7 @@ const groundDust = Array.from({ length: 520 }, (_, index) => {
   };
 });
 
-export default function GiftOpening({ phase, onOpen, size }: { phase: 'gift' | 'seed' | 'tracing'; onOpen: () => void; size: number }) {
+export default function GiftOpening({ phase, onOpen, size, openLabel }: { openLabel: string; phase: 'gift' | 'seed' | 'tracing'; onOpen: () => void; size: number }) {
   const { green, silver, lavender, pastel } = usePalette();
   const lidRibbon = pastel && <>
     <use href="#satin" clipPath="url(#lid-ribbon)" />
@@ -240,7 +240,7 @@ export default function GiftOpening({ phase, onOpen, size }: { phase: 'gift' | '
           </g>}
         </g>
       </svg>
-      {!opened && <button className="gift-open-target" type="button" aria-label="Open gift box" onClick={onOpen} />}
+      {!opened && <button className="gift-open-target" type="button" aria-label={openLabel} onClick={onOpen} />}
     </div>
   );
 }

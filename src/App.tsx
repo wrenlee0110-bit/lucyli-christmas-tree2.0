@@ -1,3 +1,5 @@
+import Recording from './Recording';
+import type { Ratio } from './capture';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { Canvas, useFrame, useThree, extend } from '@react-three/fiber';
 import {
@@ -30,16 +32,8 @@ const CONFIG = {
 };
 type Stage = 'gift' | 'seed' | 'tracing' | 'outline' | 'burst' | 'fallen' | 'growing' | 'formed';
 const burstDuration = 2720;
-const stageInstructions: Record<Stage, string> = {
-  gift: 'Make a fist with your left hand to open the gift.',
-  seed: 'Trace a circle with your right index finger.',
-  tracing: 'The light is spiraling upward.',
-  outline: 'Open your left hand to release the stardust.',
-  burst: 'The stardust is falling.',
-  fallen: 'Trace another circle or make a left fist to grow the tree.',
-  growing: 'The stardust is forming the tree.',
-  formed: 'Make a right fist to decorate. Move your open right hand to rotate, or swipe right to reveal the greeting.',
-};
+type Tracking = 'loading' | 'ready' | 'unavailable';
+const colorNames = {pink: '樱花粉', babyblue: '浅蓝', lavender: '薰衣草紫', silver: '银白', green: '绿色'};
 
 // --- Shader Material (Foliage) ---
 const FoliageMaterial = shaderMaterial(
@@ -393,11 +387,11 @@ function Flare({ position = [0, 0, 0], spread = 1 }: { position?: [number, numbe
 }
 
 const GiftBox = ({ stage, onOpen }: { stage: Stage; onOpen: () => void }) => {
-  const { theme, tone, green, silver, lavender, pastel } = usePalette();
+  const { theme, tone, green, silver, lavender, pastel, ribbon } = usePalette();
   const group = useRef<THREE.Group>(null);
   const lid = useRef<THREE.Group>(null);
   const giftRibbon = {
-    color: green ? '#f5d697' : silver ? '#ffdee2' : lavender ? '#fff0f8' : theme === 'babyblue' ? '#f5f8ff' : '#ffdeb8', emissive: green ? '#d6a251' : silver ? '#f68eac' : lavender ? '#ffd2e6' : theme === 'babyblue' ? '#d4ddeb' : '#ffd0a1', emissiveIntensity: 1.5, metalness: 0.28, roughness: 0.34,
+    color: ribbon, emissive: green ? '#d6a251' : silver ? '#f68eac' : lavender ? '#ffd2e6' : theme === 'babyblue' ? '#d4ddeb' : '#ffd0a1', emissiveIntensity: 1.5, metalness: 0.28, roughness: 0.34,
   };
   const giftGlow = { tint: { value: new THREE.Color(tone('#ff9ec6', '#87c7f7', '#d9bcff', '#e7f1ff', '#83cda8')) } };
   const giftBowGlow = { tint: { value: new THREE.Color(green ? '#ffcf75' : silver ? '#ffb6ce' : lavender ? '#ffb9da' : pastel ? '#eaf2ff' : '#ffd18f') } };
@@ -593,7 +587,8 @@ const Spiral = ({ stage, decorated }: { stage: Stage; decorated: boolean }) => {
 };
 
 // --- Main Scene Experience ---
-const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated }: {
+const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated, split }: {
+  split: boolean;
   stage: Stage; rotationTarget: { current: { angle: number; lastMove: number } }; onGiftOpen: () => void;
   greeting: boolean;
   decorated: boolean;
@@ -617,7 +612,7 @@ const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated }: 
       }
     }
     if (stageGroup.current) {
-      const sideBySide = size.width > 720 && size.width > size.height;
+      const sideBySide = !split && size.width > 720 && size.width > size.height;
       offset.current = MathUtils.damp(offset.current, greeting && sideBySide ? -8.9 : 0, 4, delta);
       cameraRight.set(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(offset.current);
       stageGroup.current.position.set(cameraRight.x, -6, cameraRight.z);
@@ -690,10 +685,13 @@ type GestureControllerProps = {
   onSnow?: (x: number) => void;
   heartEnabled: boolean;
   debugMode: boolean;
+  zh: boolean;
+  onTracking: (status: Tracking) => void;
 };
 
 const GestureController = (props: GestureControllerProps) => {
-  const { debugMode } = props;
+  const { debugMode, zh } = props;
+  const [cameraStatus, setCameraStatus] = useState<'opening' | 'blocked' | ''>('opening');
   const videoRef = useRef<HTMLVideoElement>(null);
   const latest = useRef(props);
   useEffect(() => { latest.current = props; }, [props]);
@@ -727,8 +725,11 @@ const GestureController = (props: GestureControllerProps) => {
 
     function fail(error: unknown) {
       if (stopped) return;
+      latest.current.onTracking('unavailable');
       console.error('Gesture recognition failed', error);
-      stop();
+      if (!stream || video.paused) stop();
+      else recognizer?.close();
+      recognizer = undefined;
     }
 
     function predict(now: number) {
@@ -798,6 +799,22 @@ const GestureController = (props: GestureControllerProps) => {
 
     async function setup() {
       try {
+        const camera = await navigator.mediaDevices.getUserMedia({ video: true });
+        if (stopped) {
+          camera.getTracks().forEach(track => track.stop());
+          return;
+        }
+        stream = camera;
+        video.srcObject = stream;
+        await video.play();
+        if (stopped) return;
+        setCameraStatus('');
+      } catch (error) {
+        if (!stopped) setCameraStatus('blocked');
+        fail(error);
+        return;
+      }
+      try {
         const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');
         if (stopped) return;
         const model = await GestureRecognizer.createFromOptions(vision, {
@@ -813,27 +830,25 @@ const GestureController = (props: GestureControllerProps) => {
           return;
         }
         recognizer = model;
-        const camera = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (stopped) {
-          camera.getTracks().forEach(track => track.stop());
-          return;
-        }
-        stream = camera;
-        video.srcObject = stream;
-        await video.play();
-        if (stopped) return;
+        latest.current.onTracking('ready');
         frame = requestAnimationFrame(predict);
       } catch (error) {
         fail(error);
       }
     }
 
-    void setup();
+    queueMicrotask(() => { if (!stopped) void setup(); });
     return stop;
   }, []);
   return (
-    <video id="gesture-preview" ref={videoRef} className="gesture-preview"
-      hidden={!debugMode} aria-label="Camera preview" playsInline muted autoPlay />
+    <>
+      <video id="gesture-preview" ref={videoRef} className="gesture-preview"
+        hidden={!debugMode} aria-label={zh ? '摄像头预览' : 'Camera preview'} playsInline muted autoPlay />
+      {debugMode && cameraStatus && <span className="camera-status" role="status">
+        {cameraStatus === 'opening' ? (zh ? '正在打开摄像头…' : 'Opening camera…')
+          : (zh ? '无法打开摄像头，请检查权限' : 'Camera unavailable · Check permissions')}
+      </span>}
+    </>
   );
 };
 
@@ -844,8 +859,19 @@ const automaticStages: Partial<Record<Stage, { next: Stage; delay: number }>> = 
 };
 
 export default function GrandTreeApp() {
+  const [zh, setZh] = useState(() => {
+    try { return localStorage.getItem('lucy-tree-language') === 'zh-CN'; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    try { localStorage.setItem('lucy-tree-language', document.documentElement.lang); }
+    catch { /* Preferences are optional in private browsing. */ }
+  }, [zh]);
+  const [tracking, setTracking] = useState<Tracking>('loading');
+  const t = (en: string, cn: string) => zh ? cn : en;
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const { green, silver, lavender, pastel } = palette(theme);
+  const { green, silver, lavender, pastel, ribbon } = palette(theme);
   function selectTheme(id: Theme) {
     const url = new URL(location.href);
     url.searchParams.set('theme', id);
@@ -857,6 +883,10 @@ export default function GrandTreeApp() {
   );
   const rotationTarget = useRef({ angle: 0, lastMove: performance.now() });
   const [debugMode, setDebugMode] = useState(true);
+  const [ratio, setRatio] = useState<Ratio>('Original');
+  const [cameraLocked, setCameraLocked] = useState(false);
+  const [recordingOpen, setRecordingOpen] = useState(false);
+  const split = ratio !== 'Original' && debugMode;
   const [instructionsVisible, setInstructionsVisible] = useState(false);
   const [messageVisible, setMessageVisible] = useState(false);
   const snowLayer = useRef<HTMLDivElement>(null);
@@ -884,24 +914,52 @@ export default function GrandTreeApp() {
     setDecorated(false);
     setStage('burst');
   };
-  const action = stage === 'gift' ? ['Open Gift', openGift] as const
-    : stage === 'seed' ? ['Trace the Light', turn] as const
-    : stage === 'outline' || stage === 'formed' ? ['Release Stardust', explode] as const
-    : stage === 'fallen' ? ['Grow the Tree', turn] as const
+  const right = t('Right hand', '右手');
+  const left = t('Left hand', '左手');
+  const scatter = [left, t('Open your palm to scatter the stars', '张开手掌，让星光散落')];
+  const steps: Record<Stage, string[][]> = {
+    gift: [[left, t('Make a fist to open the gift', '握拳，打开礼盒')]],
+    seed: [[right, t('Circle your index finger to trace the tree', '食指画圈，勾勒树形')]],
+    tracing: [['', t('Watch the light spiral up', '等待光点绕出树形')]],
+    outline: [scatter],
+    burst: [['', t('Wait for the stars to settle', '等待星光落下')]],
+    fallen: [
+      [right, t('Circle your index finger to grow the tree', '食指画圈，长出圣诞树')],
+      [left, t('Or make a fist to grow the tree', '也可握拳，长出圣诞树')],
+    ],
+    growing: [['', t('Watch the tree grow', '等待圣诞树长成')]],
+    formed: [
+      ...(!decorated ? [[right, t('Make a fist to add ornaments', '握拳，挂上装饰')]] : []),
+      ...(!messageVisible ? [[right, t('Swipe right to send a greeting', '向右挥，送出圣诞祝福')]] : []),
+      [right, t('Move an open palm sideways to rotate the tree', '张开手掌左右移动，旋转圣诞树')],
+      scatter,
+      heartLights > 0
+        ? [t('Either hand', '任一只手'), t('Pinch near the top and slide sideways for snow', '在画面上方捏合拇指和食指，横移撒雪')]
+        : [t('Both hands', '双手'), t('Make a heart to light the greeting', '比心，点亮祝福')],
+    ],
+  };
+  const instructions = steps[stage];
+  const current = stage === 'formed' && messageVisible ? instructions.at(-1)! : instructions[0];
+  const hint = current.filter(Boolean).join(zh ? '' : ' · ');
+  const action = stage === 'gift' ? [t('Open Gift', '打开礼盒'), openGift] as const
+    : stage === 'seed' ? [t('Trace the Light', '勾勒树形'), turn] as const
+    : stage === 'outline' || stage === 'formed' ? [t('Release Stardust', '散落星光'), explode] as const
+    : stage === 'fallen' ? [t('Grow the Tree', '长出圣诞树'), turn] as const
     : null;
 
   return (
     <ThemeContext.Provider value={theme}>
-    <main className="christmas-stage" data-theme={theme}>
-      <div className="color-rail" role="group" aria-label="Christmas tree color">
-        <span aria-hidden="true">COLOR</span>
+    <main className="christmas-stage" data-theme={theme}
+      style={{ '--ribbon': ribbon, '--accent': themes.find(item => item.id === theme)?.color } as React.CSSProperties}>
+      <div className="color-rail" role="group" aria-label={t('Christmas tree color', '圣诞树颜色')}>
+        <span aria-hidden="true">{t('COLOR', '颜色')}</span>
         {themes.map(({ id, label, color }) => (
-          <button key={id} type="button" aria-label={label} title={label}
+          <button key={id} type="button" aria-label={t(label, colorNames[id])} title={t(label, colorNames[id])}
             aria-pressed={theme === id} onClick={() => selectTheme(id)}>
             <i style={{ backgroundColor: color }} />
           </button>
         ))}
-        <span aria-hidden="true">{themes.find(t => t.id === theme)?.label}</span>
+        <span aria-hidden="true">{zh ? colorNames[theme] : themes.find(t => t.id === theme)?.label}</span>
       </div>
       {pastel && <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         {green && <filter id="gold-light" colorInterpolationFilters="sRGB">
@@ -914,89 +972,112 @@ export default function GrandTreeApp() {
             : ".16 .58 0 0 0  .45 .49 0 0 0  1.02 0 .05 0 0  0 0 0 1 0"} />
         </filter>
       </svg>}
-      <div className="christmas-canvas">
-        <Canvas dpr={[1, 1.25]} gl={{ toneMapping: THREE.ReinhardToneMapping, antialias: false }}>
-          <Experience stage={stage} rotationTarget={rotationTarget} onGiftOpen={openGift} greeting={messageVisible} decorated={decorated} />
-        </Canvas>
-      </div>
-      {(stage === 'gift' || stage === 'seed' || stage === 'tracing') && <GiftOpening phase={stage} onOpen={openGift} size={giftSize} />}
-      {(stage === 'tracing' || stage === 'outline') && <SpiralOpening phase={stage} />}
-      {heartLights > 0 && <div ref={snowLayer} className="snowfall" aria-hidden="true"
-        style={{ color: green ? '#ffda78' : themes.find(t => t.id === theme)?.color }} />}
-      <GestureController
-        onSnow={heartLights > 0 ? x => { if (snowLayer.current) scatterSnow(snowLayer.current, x); } : undefined}
-        onGesture={gesture => {
-          if (gesture === 'CHAOS') explode();
-          else if (stage === 'fallen') turn();
-          else openGift();
-        }}
-        onMove={angleDelta => {
-          if (stage === 'formed' || stage === 'fallen') {
-            rotationTarget.current.angle += angleDelta;
-            rotationTarget.current.lastMove = performance.now();
-          }
-        }}
-        onTurn={turn}
-        onRightFist={decorate}
-        heartEnabled={stage === 'formed'}
-        onHeart={lightGreeting}
-        onSwipe={() => { if (stage === 'formed') setMessageVisible(true); }}
-        debugMode={debugMode} />
-
-      {messageVisible && (
-        <div className="christmas-message">
-          <div className="greeting-lockup">
-            <span className="greeting-reveal"><span className={heartLights ? 'greeting-lit' : undefined}>Merry Christmas</span></span>
-            {heartLights > 0 && <div key={heartLights} className="greeting-hearts" aria-hidden="true">
-              <svg className="greeting-heart-colors" width="0" height="0">
-                <defs>
-                  <path id="greeting-heart-shape" d="M16 28C13 25 3 19 3 11.5C3 4.5 11 2 16 8C21 2 29 4.5 29 11.5C29 19 19 25 16 28Z" />
-                  <radialGradient id="greeting-heart-fill" cx={pastel ? "34%" : "47%"} cy="36%" r="73%">
-                    <stop stopColor={green ? '#fff7ce' : silver ? '#fffafd' : lavender ? '#fcf3ff' : pastel ? '#edfaff' : '#ffafd4'} />
-                    <stop offset=".62" stopColor={green ? '#ffd454' : silver ? '#ffe1eb' : lavender ? '#dab2ff' : pastel ? '#95d3fa' : '#f579b4'} stopOpacity=".75" />
-                    <stop offset="1" stopColor={green ? '#f39a19' : silver ? '#ffc5dc' : lavender ? '#995de4' : pastel ? '#65aae7' : '#ffb3d6'} stopOpacity=".8" />
-                  </radialGradient>
-                </defs>
-              </svg>
-              {[0, 1].map(group => <div key={group} className="greeting-heart-cluster">
-                  {Array.from({ length: group === 0 ? 5 : 2 }, (_, index) => (
-                  <svg key={index} viewBox="0 0 32 32">
-                    <g>
-                      <use href="#greeting-heart-shape" className="greeting-heart-bloom" />
-                      <use href="#greeting-heart-shape" />
-                    </g>
-                  </svg>
-                ))}
-              </div>)}
-            </div>}
+      <div className={split ? 'composition split' : 'composition'} data-ratio={ratio === 'Original' ? undefined : ratio}>
+        <div className="tree-area">
+          <div className="christmas-canvas">
+            <Canvas dpr={[1, 1.25]} gl={{ toneMapping: THREE.ReinhardToneMapping, antialias: false }}>
+              <Experience stage={stage} rotationTarget={rotationTarget} onGiftOpen={openGift} split={split} greeting={messageVisible} decorated={decorated} />
+            </Canvas>
           </div>
+          {(stage === 'gift' || stage === 'seed' || stage === 'tracing') && <GiftOpening openLabel={t('Open gift box', '打开礼盒')} phase={stage} onOpen={openGift} size={giftSize} />}
+          {(stage === 'tracing' || stage === 'outline') && <SpiralOpening phase={stage} />}
+          {heartLights > 0 && <div ref={snowLayer} className="snowfall" aria-hidden="true"
+            style={{ color: green ? '#ffda78' : themes.find(t => t.id === theme)?.color }} />}
+          {messageVisible && (
+            <div className="christmas-message">
+              <div className="greeting-lockup">
+                <span className="greeting-reveal"><span className={heartLights ? 'greeting-lit' : undefined}>Merry Christmas</span></span>
+                {heartLights > 0 && <div key={heartLights} className="greeting-hearts" aria-hidden="true">
+                  <svg className="greeting-heart-colors" width="0" height="0">
+                    <defs>
+                      <path id="greeting-heart-shape" d="M16 28C13 25 3 19 3 11.5C3 4.5 11 2 16 8C21 2 29 4.5 29 11.5C29 19 19 25 16 28Z" />
+                      <radialGradient id="greeting-heart-fill" cx={pastel ? "34%" : "47%"} cy="36%" r="73%">
+                        <stop stopColor={green ? '#fff7ce' : silver ? '#fffafd' : lavender ? '#fcf3ff' : pastel ? '#edfaff' : '#ffafd4'} />
+                        <stop offset=".62" stopColor={green ? '#ffd454' : silver ? '#ffe1eb' : lavender ? '#dab2ff' : pastel ? '#95d3fa' : '#f579b4'} stopOpacity=".75" />
+                        <stop offset="1" stopColor={green ? '#f39a19' : silver ? '#ffc5dc' : lavender ? '#995de4' : pastel ? '#65aae7' : '#ffb3d6'} stopOpacity=".8" />
+                      </radialGradient>
+                    </defs>
+                  </svg>
+                  {[0, 1].map(group => <div key={group} className="greeting-heart-cluster">
+                      {Array.from({ length: group === 0 ? 5 : 2 }, (_, index) => (
+                      <svg key={index} viewBox="0 0 32 32">
+                        <g>
+                          <use href="#greeting-heart-shape" className="greeting-heart-bloom" />
+                          <use href="#greeting-heart-shape" />
+                        </g>
+                      </svg>
+                    ))}
+                  </div>)}
+                </div>}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+        <GestureController zh={zh} onTracking={setTracking}
+          onSnow={heartLights > 0 ? x => { if (snowLayer.current) scatterSnow(snowLayer.current, x); } : undefined}
+          onGesture={gesture => {
+            if (gesture === 'CHAOS') explode();
+            else if (stage === 'fallen') turn();
+            else openGift();
+          }}
+          onMove={angleDelta => {
+            if (stage === 'formed' || stage === 'fallen') {
+              rotationTarget.current.angle += angleDelta;
+              rotationTarget.current.lastMove = performance.now();
+            }
+          }}
+          onTurn={turn}
+          onRightFist={decorate}
+          heartEnabled={stage === 'formed'}
+          onHeart={lightGreeting}
+          onSwipe={() => { if (stage === 'formed') setMessageVisible(true); }}
+          debugMode={debugMode} />
+      </div>
+      <button type="button" className="live-hint" aria-controls="gesture-instructions"
+        aria-expanded={instructionsVisible} onClick={() => setInstructionsVisible(v => !v)}>
+        <span aria-live="polite" aria-atomic="true">{hint}</span>
+        {tracking !== 'ready' && <small>{tracking === 'loading'
+          ? t('Loading gestures…', '正在加载手势识别…')
+          : t('Gestures unavailable · Tap for controls', '手势识别不可用，点此手动操作')}</small>}
+      </button>
       <div className="scene-controls">
         <div id="gesture-instructions" className="gesture-instructions" hidden={!instructionsVisible}>
-          <p>{decorated ? 'Move your open right hand to rotate, or swipe right to reveal the greeting.' : stageInstructions[stage]}</p>
-          {heartLights > 0 && <p>Pinch your thumb and index finger near the top of the frame. Move sideways to sprinkle snow.</p>}
-          {stage === 'formed' && <p>Make a heart with both hands to light up the greeting.</p>}
+          <div className="language-switch" role="group" aria-label={t('Language', '语言')}>
+            <span>{t('Language', '语言')}</span>
+            <button type="button" lang="en" aria-pressed={!zh} onClick={() => setZh(false)}>English</button>
+            <button type="button" lang="zh-CN" aria-pressed={zh} onClick={() => setZh(true)}>中文</button>
+          </div>
+          <ul className="gesture-steps">
+            {instructions.map(step => (
+              <li key={step[1]}>
+                {step[0] && <strong>{step[0]}</strong>}{step[1]}
+              </li>
+            ))}
+          </ul>
           {(stage === 'gift' || stage === 'seed') && (
             <label className="gift-size-control">
-              Gift Size
+              {t('Gift Size', '礼盒大小')}
               <input type="range" min="0.42" max="1.15" step="0.01" value={giftSize}
                 onChange={event => setGiftSize(event.currentTarget.valueAsNumber)} />
               <span>{Math.round(giftSize * 100)}%</span>
             </label>
           )}
           <div>
-            {stage === 'formed' && !messageVisible && <button type="button" onClick={() => setMessageVisible(true)}>Show Greeting</button>}
-            {stage === 'formed' && <button type="button" onClick={lightGreeting}>Light Up Greeting</button>}
-            {stage === 'formed' && !decorated && <button type="button" onClick={decorate}>Decorate Tree</button>}
+            {stage === 'formed' && !messageVisible && <button type="button" onClick={() => setMessageVisible(true)}>{t('Show Greeting', '显示祝福')}</button>}
+            {stage === 'formed' && <button type="button" onClick={lightGreeting}>{t('Light Up Greeting', '点亮祝福')}</button>}
+            {stage === 'formed' && !decorated && <button type="button" onClick={decorate}>{t('Decorate Tree', '挂上装饰')}</button>}
             {action && <button type="button" onClick={action[1]}>{action[0]}</button>}
           </div>
         </div>
         <div className="scene-toggles">
-          <button type="button" aria-controls="gesture-preview" aria-expanded={debugMode}
-            onClick={() => setDebugMode(value => !value)}>Camera</button>
+          <Recording zh={zh} lockCamera={setCameraLocked} ratio={ratio} open={recordingOpen} toggle={() => setRecordingOpen(value => !value)} select={value => {
+            setRatio(value);
+            setDebugMode(true);
+          }} />
+          <button type="button" aria-controls="gesture-preview" disabled={cameraLocked} aria-expanded={debugMode}
+            onClick={() => setDebugMode(!debugMode)}>{t('Camera', '摄像头')}</button>
           <button type="button" aria-controls="gesture-instructions" aria-expanded={instructionsVisible}
-            onClick={() => setInstructionsVisible(value => !value)}>Gesture Guide</button>
+            onClick={() => setInstructionsVisible(value => !value)}>{t('Gesture Guide', '手势指南')}</button>
         </div>
       </div>
     </main>

@@ -30,7 +30,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   pointer-events: auto;
 }
 .gift-open-target:hover { border: 0; }
-.gift-open-target:focus-visible { outline: 1px solid #ffb5d9; }
+.gift-open-target:focus-visible { outline: 1px solid var(--ribbon); }
 .gift-opening[data-phase="tracing"] { opacity: 0; transition: opacity .32s ease; }
 .gift-float, .gift-reflection { animation: gift-hover 3.6s ease-in-out infinite; transform-origin: 837px 590px; }
 .gift-reflection {
@@ -215,13 +215,28 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   object-fit: cover;
   transform: scaleX(-1);
 }
-.scene-controls { position: absolute; right: 10px; bottom: 10px; z-index: 10; }
-.scene-toggles { display: flex; justify-content: flex-end; gap: 5px; }
-.gesture-instructions {
+.scene-controls {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
-  width: min(220px, calc(100vw - 20px));
+  right: 10px;
+  bottom: 10px;
+  z-index: 21;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 7px 5px;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+}
+.scene-toggles { display: contents; }
+.scene-toggles > button { order: 1; }
+.gesture-instructions, #recording-panel {
+  grid-column: 1 / -1;
+  justify-self: end;
+  position: relative;
+  right: 46px;
+  width: min(248px, calc(100vw - 76px));
+}
+.gesture-instructions {
+  min-height: 0;
+  overflow: auto;
   box-sizing: border-box;
   padding: 8px;
   border: 1px solid #f4a6c645;
@@ -237,12 +252,12 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   font: 12px/1.4 system-ui, sans-serif;
   white-space: nowrap;
 }
-.gift-size-control input { width: clamp(50px, 11vw, 108px); accent-color: #e99abc; }
+.gift-size-control input { width: clamp(50px, 11vw, 108px); accent-color: var(--ribbon); }
 .scene-controls p { margin: 0 0 7px; color: #ecc4d7; font: 12px/1.45 system-ui, sans-serif; text-shadow: 0 1px 6px #000; }
 .scene-controls button { padding: 4px 7px; min-height: 26px; border: 1px solid #f4a6c645; border-radius: 6px; background: #160b16c7; color: #ffe5f3; font-size: 11px; }
 .scene-toggles button[aria-expanded="true"] { background: #352031; }
 .gesture-instructions button { margin: 2px 3px 0 0; }
-.scene-controls button:hover { border-color: #ffbedb; background: #352031; }
+.scene-controls button:hover { border-color: var(--ribbon); background: #352031; }
 .ornament-cursor {
   position: absolute;
   z-index: 16;
@@ -261,7 +276,6 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .memory-dialog button { border-color: #f3a8c972; background: #140a16e8; color: #fff0f6; line-height: 1; padding: 8px 10px; }
 @media (max-width: 720px) {
   .gesture-preview { bottom: 12px; left: 12px; }
-  .gesture-instructions { width: min(220px, 47vw); }
 }
 @media (prefers-reduced-motion: reduce) {
   .greeting-reveal, .greeting-lit, .greeting-heart-cluster svg, .greeting-heart-cluster svg g { animation: none; }
@@ -285,9 +299,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   -webkit-text-stroke-color: #b0e3ff;
   text-shadow: 0 0 5px #bdefff, 0 0 14px #90d1ff, 0 0 30px #599edb;
 }
-[data-theme="babyblue"] .scene-controls {
-  filter: hue-rotate(-116deg);
-}
+
 
 [data-theme="babyblue"] .greeting-heart-cluster svg {
   stroke: #e2f6ff;
@@ -308,9 +320,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   -webkit-text-stroke-color: #e4beff;
   text-shadow: 0 0 5px #fbeaff, 0 0 14px #ca92ff, 0 0 30px #994ef5;
 }
-[data-theme="lavender"] .scene-controls {
-  filter: hue-rotate(-55deg);
-}
+
 
 [data-theme="lavender"] .greeting-heart-cluster svg {
   stroke: #faedff;
@@ -330,9 +340,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   -webkit-text-stroke-color: #e8f4ff;
   text-shadow: 0 0 5px #ffffff, 0 0 14px #c4deff, 0 0 30px #93b6e2;
 }
-[data-theme="silver"] .scene-controls {
-  filter: grayscale(1);
-}
+
 
 [data-theme="silver"] .greeting-heart-cluster svg {
   stroke: #fff9fc;
@@ -395,17 +403,14 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   box-shadow: inset 0 2px 3px #ffffff87, inset 0 -2px 4px #30204433, 0 2px 5px #0006;
   transition: transform .18s ease;
 }
-.color-rail button[aria-pressed=true] i { outline: 1.5px solid white; outline-offset: 3px; }
-.color-rail button:focus-visible { outline: 1px dashed white; }
+.color-rail button[aria-pressed=true] i { outline: 1.5px solid var(--ribbon); outline-offset: 3px; }
+
 @media (hover: hover) { .color-rail button:hover i { transform: scale(1.1); } }
 @media (max-width: 720px), (max-height: 650px) {
   .color-rail { padding: 6px 0; right: max(6px, env(safe-area-inset-right)); }
   .color-rail button { width: 34px; height: min(35px, 18dvh); }
   .color-rail i { width: 17px; }
   .color-rail span { display: none; }
-}
-@media (max-height: 650px) {
-  .gesture-instructions { right: 42px; max-height: calc(100dvh - 56px); overflow: auto; }
 }
 
 .snowfall {
@@ -442,9 +447,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   -webkit-text-stroke-color: #fff0ab;
   text-shadow: 0 0 5px #fff4ae, 0 0 14px #ffce52, 0 0 30px #ff9924;
 }
-[data-theme="green"] .scene-controls {
-  filter: hue-rotate(119deg);
-}
+
 
 [data-theme="green"] .greeting-heart-cluster svg {
   stroke: #fff3bd;
@@ -457,3 +460,173 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   opacity: .65;
 }
 
+
+.composition, .tree-area { position: absolute; inset: 0; }
+.composition[data-ratio] {
+  container-type: size;
+  width: min(100%, 75dvh);
+  height: auto;
+  aspect-ratio: 3 / 4;
+  margin: auto;
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #04050c;
+  --camera-height: 40%;
+}
+.composition[data-ratio="9:16"] {
+  width: min(100%, 56.25dvh);
+  aspect-ratio: 9 / 16;
+}
+.composition[data-ratio] .gift-art { width: 177.68cqh; }
+.composition[data-ratio] .spiral-opening .gift-art { top: 50%; }
+#recording-panel {
+  box-sizing: border-box;
+  background: #180f1bf5;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffe2ef30;
+  border-radius: 14px;
+  padding: 13px;
+  box-shadow: 0 6px 30px #0005;
+}
+.record-label { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 12px; color: #efd1e0; margin-bottom: 8px; }
+.record-row { display: flex; gap: 6px; align-items: center; }
+.record-row + .record-row { margin-top: 10px; }
+.record-row button {
+  flex: 1;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 13px;
+  color: #fff3f8;
+  min-height: 36px;
+  align-content: center;
+}
+.record-row a {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ribbon);
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.scene-toggles button:disabled { opacity: .5; cursor: default; }
+#recording-panel button[aria-pressed=true], #recording-panel .record-start {
+  color: #301522;
+  background: color-mix(in srgb, var(--accent) 45%, white);
+}
+.record-dot {
+  display: inline-block;
+  vertical-align: middle;
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: #f34362;
+}
+#recording-panel p { margin: 8px 0 0; }
+@media (pointer: coarse) {
+  .scene-toggles button { min-height: 36px; }
+  .scene-controls { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+.split .gesture-preview {
+  inset: 0 0 auto;
+  width: 100%;
+  height: var(--camera-height);
+  border-radius: 0;
+}
+.split .tree-area {
+  top: var(--camera-height);
+  container-type: size;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+
+.split .christmas-message {
+  inset: 4% 0 auto;
+  text-align: center;
+  font-size: min(7cqw, 9cqh);
+}
+.split .greeting-heart-cluster + .greeting-heart-cluster {
+  left: 7%;
+  top: 48%;
+  width: 14cqw;
+  height: 14cqw;
+}
+
+.camera-status { display: none; }
+.split .camera-status {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--camera-height);
+  background: #15111b;
+  color: #ffe5f3;
+  font-size: 13px;
+  z-index: 16;
+}
+.split .tree-area:has(.christmas-message) .christmas-canvas { top: 14%; }
+@media (max-width: 400px) {
+  .composition:not([data-ratio]) .gesture-preview { bottom: 48px; }
+}
+
+.live-hint {
+  position: absolute;
+  z-index: 19;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(88%, 460px);
+  padding: 8px 15px;
+  background: #130f1bc9;
+  border: 1px solid #ffffff26;
+  border-radius: 18px;
+  color: #fff7fa;
+  font: 500 13px/1.45 system-ui, sans-serif;
+  backdrop-filter: blur(10px);
+}
+.live-hint small { display: block; color: #ffdeed; font-size: 11px; }
+.language-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.language-switch span { margin-right: auto; }
+.language-switch button { margin: 0; min-height: 30px; }
+.language-switch button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 45%, white); color: #301522; }
+.gesture-steps {
+  list-style: none;
+  margin: 0 0 9px;
+  padding: 0;
+  font: 12px/1.55 system-ui, sans-serif;
+  color: #fff5fb;
+}
+.gesture-steps li { position: relative; padding-left: 13px; }
+.gesture-steps li + li { margin-top: 6px; }
+.gesture-steps li::before { content: '–'; position: absolute; left: 0; color: var(--ribbon); }
+.gesture-steps strong { color: var(--ribbon); margin-right: 5px; }
+@media (max-height: 510px) and (min-width: 620px) {
+  .live-hint { left: 12px; transform: none; max-width: calc(100% - 340px); }
+}
+
+.christmas-stage :is(button, a, input):is(:focus, :active) {
+  outline: 2px solid var(--ribbon);
+  outline-offset: 1px;
+}
+.scene-controls button:is([aria-expanded=true], [aria-pressed=true], :active),
+.live-hint:is(:hover, :active) { border-color: var(--ribbon); }
+.scene-controls :is(button, a, input), .live-hint, .color-rail button {
+  -webkit-tap-highlight-color: transparent;
+}
+.scene-controls :is(.gesture-instructions, #recording-panel) {
+  background: color-mix(in srgb, var(--accent) 8%, #090812f5);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.scene-controls :is(p, .record-label, .language-switch span, button:not([aria-pressed=true], .record-start)) {
+  color: color-mix(in srgb, var(--accent) 33%, white);
+}

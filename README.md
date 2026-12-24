@@ -38,6 +38,14 @@ Allow camera access when prompted. Keep your hands in view and try these gesture
 
 Hand tracking runs in your browser with MediaPipe. The first load needs an internet connection to fetch the tracking model and runtime. **Camera** toggles the preview. To play without camera access, decline the browser prompt.
 
+## Gesture hints and recording
+
+Open **Gesture Guide** to choose English or 中文. The hint at the top follows the current step. You can keep the guide and **Recording** open together. Neither the panels nor the hints appear in the video.
+
+Choose **Original** for the full scene with a camera inset, or **3:4** (1080 × 1440) or **9:16** (1080 × 1920) for the camera above the tree. Press **Record**, then **Pause** or **Resume** as needed. **Export** ends the recording.
+
+With the camera visible, Export saves three silent clips with a shared ID. **Combined** uses the selected layout, **Camera** includes the full mirrored camera view, and **Tree** contains the scene alone. Hide the camera before recording to save only the tree. Recording runs in the browser. If automatic downloads are blocked, use the individual links before starting a new recording. The format is MP4 or WebM depending on browser support.
+
 ## Run locally
 
 Install Node.js 24 and Git, then run these commands in a terminal.
