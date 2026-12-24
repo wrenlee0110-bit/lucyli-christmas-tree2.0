@@ -7,10 +7,11 @@ type Props = {
   select: (ratio: Ratio) => void;
   open: boolean;
   toggle: () => void;
-  lockCamera: (locked: boolean) => void;
+  cameraOn: boolean;
+  toggleCamera: () => void;
 };
 
-export default function Recording({ zh, ratio, select, open, toggle, lockCamera }: Props) {
+export default function Recording({ zh, ratio, select, open, toggle, cameraOn, toggleCamera }: Props) {
   const session = useRef<ReturnType<typeof capture>>();
   const [state, setState] = useState<RecordingState | 'saving'>('inactive');
   const [output, setOutput] = useState<{ file: File; url: string }[]>();
@@ -36,7 +37,6 @@ export default function Recording({ zh, ratio, select, open, toggle, lockCamera 
   }, [state]);
 
   function finish(files?: File[]) {
-    lockCamera(false);
     session.current = undefined;
     setState('inactive');
     if (!files) {
@@ -65,7 +65,6 @@ export default function Recording({ zh, ratio, select, open, toggle, lockCamera 
         return;
       }
       session.current = capture(frame, ratio, finish);
-      lockCamera(true);
       setOutput(undefined);
       setSeconds(0);
       setState('recording');
@@ -90,6 +89,13 @@ export default function Recording({ zh, ratio, select, open, toggle, lockCamera 
       {active && <i className="record-dot" />} {state === 'paused' ? t('Paused', '已暂停') : t('Recording', '录制')}
     </button>
     <section id="recording-panel" hidden={!open} aria-label={t('Recording', '录制')}>
+      <div className="record-label camera-row">
+        <span>{t('Camera', '摄像头')}</span>
+        <button type="button" role="switch" aria-label={t('Camera', '摄像头')} aria-checked={cameraOn}
+          aria-controls="gesture-preview" disabled={active} onClick={toggleCamera}>
+          {cameraOn ? t('On', '开') : t('Off', '关')}
+        </button>
+      </div>
       <div className="record-label">{t('Aspect Ratio', '画面比例')}
         {active && <span>{String(Math.floor(seconds / 60)).padStart(2,'0')}:{String(seconds % 60).padStart(2,'0')}</span>}
       </div>

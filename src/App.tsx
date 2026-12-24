@@ -587,7 +587,8 @@ const Spiral = ({ stage, decorated }: { stage: Stage; decorated: boolean }) => {
 };
 
 // --- Main Scene Experience ---
-const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated, split }: {
+const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated, split, zoom }: {
+  zoom: number;
   split: boolean;
   stage: Stage; rotationTarget: { current: { angle: number; lastMove: number } }; onGiftOpen: () => void;
   greeting: boolean;
@@ -606,7 +607,8 @@ const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated, sp
       const aspect = size.width / Math.max(1, size.height);
       const fit = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(fov / 2)) * Math.max(1, 0.98 / aspect)));
       const next = MathUtils.damp(camera.fov, fit, 4.8, delta);
-      if (Math.abs(camera.fov - next) > 0.002) {
+      if (camera.zoom !== zoom || Math.abs(camera.fov - next) > 0.002) {
+        camera.zoom = zoom;
         camera.fov = next;
         camera.updateProjectionMatrix();
       }
@@ -630,7 +632,7 @@ const Experience = ({ stage, rotationTarget, onGiftOpen, greeting, decorated, sp
   return (
     <>
       <PerspectiveCamera makeDefault position={[0, -3.3, 43]} fov={43} />
-      <OrbitControls target={[0, -6.55, 0]} enablePan={false} enableZoom={true} minDistance={29} maxDistance={100} maxPolarAngle={Math.PI / 1.7} />
+      <OrbitControls target={[0, -6.55, 0]} enablePan={false} enableZoom={false} maxPolarAngle={Math.PI / 1.7} />
 
       <color attach="background" args={['#02040b']} />
       <Stars radius={100} depth={55} count={1250} factor={4.25} saturation={0} fade speed={0.15} />
@@ -684,20 +686,20 @@ type GestureControllerProps = {
   onHeart: () => void;
   onSnow?: (x: number) => void;
   heartEnabled: boolean;
-  debugMode: boolean;
+  cameraOn: boolean;
   zh: boolean;
   onTracking: (status: Tracking) => void;
 };
 
 const GestureController = (props: GestureControllerProps) => {
-  const { debugMode, zh } = props;
+  const { cameraOn, zh } = props;
   const [cameraStatus, setCameraStatus] = useState<'opening' | 'blocked' | ''>('opening');
   const videoRef = useRef<HTMLVideoElement>(null);
   const latest = useRef(props);
   useEffect(() => { latest.current = props; }, [props]);
 
   useEffect(() => {
-    if (!videoRef.current) return;
+    if (!cameraOn || !videoRef.current) return;
     const video: HTMLVideoElement = videoRef.current;
 
     let recognizer: GestureRecognizer | undefined;
@@ -798,6 +800,8 @@ const GestureController = (props: GestureControllerProps) => {
     }
 
     async function setup() {
+      setCameraStatus('opening');
+      latest.current.onTracking('loading');
       try {
         const camera = await navigator.mediaDevices.getUserMedia({ video: true });
         if (stopped) {
@@ -839,12 +843,12 @@ const GestureController = (props: GestureControllerProps) => {
 
     queueMicrotask(() => { if (!stopped) void setup(); });
     return stop;
-  }, []);
+  }, [cameraOn]);
   return (
     <>
       <video id="gesture-preview" ref={videoRef} className="gesture-preview"
-        hidden={!debugMode} aria-label={zh ? '摄像头预览' : 'Camera preview'} playsInline muted autoPlay />
-      {debugMode && cameraStatus && <span className="camera-status" role="status">
+        hidden={!cameraOn} aria-label={zh ? '摄像头预览' : 'Camera preview'} playsInline muted autoPlay />
+      {cameraOn && cameraStatus && <span className="camera-status" role="status">
         {cameraStatus === 'opening' ? (zh ? '正在打开摄像头…' : 'Opening camera…')
           : (zh ? '无法打开摄像头，请检查权限' : 'Camera unavailable · Check permissions')}
       </span>}
@@ -859,40 +863,123 @@ const automaticStages: Partial<Record<Stage, { next: Stage; delay: number }>> = 
 };
 
 export default function GrandTreeApp() {
-  const [zh, setZh] = useState(() => {
-    try { return localStorage.getItem('lucy-tree-language') === 'zh-CN'; }
-    catch { return false; }
-  });
+  const [zh, setZh] = useState(false);
   useEffect(() => {
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
-    try { localStorage.setItem('lucy-tree-language', document.documentElement.lang); }
-    catch { /* Preferences are optional in private browsing. */ }
   }, [zh]);
   const [tracking, setTracking] = useState<Tracking>('loading');
   const t = (en: string, cn: string) => zh ? cn : en;
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const { green, silver, lavender, pastel, ribbon } = palette(theme);
+  const colorIndex = themes.findIndex(item => item.id === theme);
+  const wheel = useRef({ time: -Infinity, distance: 0, moved: false });
+  const swipe = useRef({ y: 0, moved: false });
+  function colorSlot(index: number, center: number) {
+    return (index - center + themes.length + 2) % themes.length - 2;
+  }
+  function stepColor(direction: number) {
+    selectTheme(themes[(colorIndex + direction + themes.length) % themes.length].id);
+  }
+  function scrollColors(event: React.WheelEvent) {
+    if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    const gesture = wheel.current;
+    if (event.timeStamp - gesture.time > 160) {
+      gesture.distance = 0;
+      gesture.moved = false;
+    }
+    gesture.time = event.timeStamp;
+    if (gesture.moved) return;
+    gesture.distance += event.deltaY * (event.deltaMode ? 32 : 1);
+    if (Math.abs(gesture.distance) >= 24) {
+      gesture.moved = true;
+      stepColor(Math.sign(gesture.distance));
+    }
+  }
   function selectTheme(id: Theme) {
+    if (theme === id) return;
+    const next = themes.findIndex(item => item.id === id);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelectorAll<HTMLButtonElement>('.color-scroll button').forEach((button, index) => {
+        const from = colorSlot(index, colorIndex);
+        const to = colorSlot(index, next);
+        const position = (slot: number) => ({ translate: `0 ${slot * 112}%` });
+        // Wrap at the ends without moving across the selected swatch.
+        const frames = Math.abs(to - from) > 2
+          ? [position(from), { ...position(Math.sign(from) * 3), offset: .48 },
+             { ...position(Math.sign(to) * 3), offset: .48 }, position(to)]
+          : [position(from), position(to)];
+        button.animate(frames, { duration: 440, easing: 'cubic-bezier(.22,.75,.22,1)' });
+      });
+    }
     const url = new URL(location.href);
     url.searchParams.set('theme', id);
     history.replaceState(history.state, '', url);
+    if (document.activeElement?.closest('.color-scroll')) {
+      document.querySelector<HTMLButtonElement>(`.color-scroll button[data-color="${id}"]`)?.focus({ preventScroll: true });
+    }
     setTheme(id);
   }
   const [stage, setStage] = useState<Stage>(() =>
     params.get('view') === 'tree' ? 'formed' : 'gift',
   );
   const rotationTarget = useRef({ angle: 0, lastMove: performance.now() });
-  const [debugMode, setDebugMode] = useState(true);
+  const [cameraOn, setCameraOn] = useState(true);
   const [ratio, setRatio] = useState<Ratio>('Original');
-  const [cameraLocked, setCameraLocked] = useState(false);
   const [recordingOpen, setRecordingOpen] = useState(false);
-  const split = ratio !== 'Original' && debugMode;
+  const split = ratio !== 'Original' && cameraOn;
   const [instructionsVisible, setInstructionsVisible] = useState(false);
+  const tap = useRef<React.Touch | null>(null);
+  function dismissPanels(event: React.TouchEvent) {
+    const start = tap.current;
+    tap.current = null;
+    if (!start || event.touches.length) return;
+    const end = event.changedTouches[0];
+    if (Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) > 10) return;
+    setRecordingOpen(false);
+    setInstructionsVisible(false);
+  }
   const [messageVisible, setMessageVisible] = useState(false);
   const snowLayer = useRef<HTMLDivElement>(null);
   const [heartLights, setHeartLights] = useState(0);
   const [decorated, setDecorated] = useState(stage === 'formed' && params.has('decorated'));
-  const [giftSize, setGiftSize] = useState(0.66);
+  const composition = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const area = composition.current!;
+    let previous = 0;
+    function magnify(factor: number) {
+      setZoom(value => Math.max(0.5, Math.min(1.75, value * factor)));
+    }
+    function wheel(event: WheelEvent) {
+      event.preventDefault();
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+      magnify(Math.exp(-delta * (event.ctrlKey ? 0.01 : 0.002)));
+    }
+    function pinch(event: TouchEvent) {
+      if (event.touches.length !== 2) { previous = 0; return; }
+      event.preventDefault();
+      const [a, b] = event.touches;
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (previous && distance) magnify(distance / previous);
+      previous = distance;
+    }
+    // Safari on macOS sends gesture events instead of Ctrl+wheel.
+    let lastScale = 1;
+    function gesture(event: Event) {
+      event.preventDefault();
+      const { scale } = event as Event & { scale: number };
+      if (!previous && event.type === 'gesturechange' && scale > 0) magnify(scale / lastScale);
+      lastScale = scale || 1;
+    }
+    const controller = new AbortController();
+    const options = { passive: false, signal: controller.signal };
+    area.addEventListener('wheel', wheel, options);
+    for (const name of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const)
+      area.addEventListener(name, pinch, options);
+    area.addEventListener('gesturestart', gesture, options);
+    area.addEventListener('gesturechange', gesture, options);
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     const transition = automaticStages[stage];
     if (!transition) return;
@@ -950,15 +1037,46 @@ export default function GrandTreeApp() {
   return (
     <ThemeContext.Provider value={theme}>
     <main className="christmas-stage" data-theme={theme}
+      onTouchStartCapture={event => {
+        tap.current = event.touches.length === 1 && (instructionsVisible || recordingOpen)
+          && !(event.target as Element).closest('.scene-controls, .live-hint, .color-rail, dialog')
+          ? event.touches[0] : null;
+      }}
+      onTouchEndCapture={dismissPanels}
       style={{ '--ribbon': ribbon, '--accent': themes.find(item => item.id === theme)?.color } as React.CSSProperties}>
-      <div className="color-rail" role="group" aria-label={t('Christmas tree color', '圣诞树颜色')}>
+      <div className="color-rail" role="group" aria-label={t('Christmas tree color', '圣诞树颜色')}
+        onWheel={scrollColors}
+        onPointerDown={event => {
+          if (!event.isPrimary) return;
+          swipe.current = { y: event.clientY, moved: false };
+          (event.target as Element).setPointerCapture(event.pointerId);
+        }}
+        onPointerUp={event => {
+          if (!event.isPrimary) return;
+          const distance = swipe.current.y - event.clientY;
+          if (Math.abs(distance) < 30) return;
+          swipe.current.moved = true;
+          stepColor(Math.sign(distance));
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          stepColor(event.key === 'ArrowUp' ? -1 : 1);
+        }}>
         <span aria-hidden="true">{t('COLOR', '颜色')}</span>
-        {themes.map(({ id, label, color }) => (
-          <button key={id} type="button" aria-label={t(label, colorNames[id])} title={t(label, colorNames[id])}
-            aria-pressed={theme === id} onClick={() => selectTheme(id)}>
-            <i style={{ backgroundColor: color }} />
-          </button>
-        ))}
+        <div className="color-scroll">
+          {themes.map(({ id, label, color }, index) => {
+            const slot = colorSlot(index, colorIndex);
+            return (
+              <button key={id} data-color={id} type="button" aria-label={t(label, colorNames[id])} title={t(label, colorNames[id])}
+                style={{ '--slot': slot } as React.CSSProperties}
+                aria-pressed={theme === id} tabIndex={slot === 0 ? 0 : -1}
+                onClick={event => { if (!event.detail || !swipe.current.moved) selectTheme(id); }}>
+                <i style={{ backgroundColor: color }} />
+              </button>
+            );
+          })}
+        </div>
         <span aria-hidden="true">{zh ? colorNames[theme] : themes.find(t => t.id === theme)?.label}</span>
       </div>
       {pastel && <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
@@ -972,14 +1090,15 @@ export default function GrandTreeApp() {
             : ".16 .58 0 0 0  .45 .49 0 0 0  1.02 0 .05 0 0  0 0 0 1 0"} />
         </filter>
       </svg>}
-      <div className={split ? 'composition split' : 'composition'} data-ratio={ratio === 'Original' ? undefined : ratio}>
+      <div ref={composition} style={{ '--scene-zoom': zoom } as React.CSSProperties}
+        className={split ? 'composition split' : 'composition'} data-ratio={ratio === 'Original' ? undefined : ratio}>
         <div className="tree-area">
           <div className="christmas-canvas">
             <Canvas dpr={[1, 1.25]} gl={{ toneMapping: THREE.ReinhardToneMapping, antialias: false }}>
-              <Experience stage={stage} rotationTarget={rotationTarget} onGiftOpen={openGift} split={split} greeting={messageVisible} decorated={decorated} />
+              <Experience zoom={zoom} stage={stage} rotationTarget={rotationTarget} onGiftOpen={openGift} split={split} greeting={messageVisible} decorated={decorated} />
             </Canvas>
           </div>
-          {(stage === 'gift' || stage === 'seed' || stage === 'tracing') && <GiftOpening openLabel={t('Open gift box', '打开礼盒')} phase={stage} onOpen={openGift} size={giftSize} />}
+          {(stage === 'gift' || stage === 'seed' || stage === 'tracing') && <GiftOpening openLabel={t('Open gift box', '打开礼盒')} phase={stage} onOpen={openGift} size={0.66 * zoom} />}
           {(stage === 'tracing' || stage === 'outline') && <SpiralOpening phase={stage} />}
           {heartLights > 0 && <div ref={snowLayer} className="snowfall" aria-hidden="true"
             style={{ color: green ? '#ffda78' : themes.find(t => t.id === theme)?.color }} />}
@@ -1031,12 +1150,14 @@ export default function GrandTreeApp() {
           heartEnabled={stage === 'formed'}
           onHeart={lightGreeting}
           onSwipe={() => { if (stage === 'formed') setMessageVisible(true); }}
-          debugMode={debugMode} />
+          cameraOn={cameraOn} />
       </div>
       <button type="button" className="live-hint" aria-controls="gesture-instructions"
         aria-expanded={instructionsVisible} onClick={() => setInstructionsVisible(v => !v)}>
         <span aria-live="polite" aria-atomic="true">{hint}</span>
-        {tracking !== 'ready' && <small>{tracking === 'loading'
+        {(!cameraOn || tracking !== 'ready') && <small>{!cameraOn
+          ? t('Camera off · Tap for controls', '摄像头已关闭，点此手动操作')
+          : tracking === 'loading'
           ? t('Loading gestures…', '正在加载手势识别…')
           : t('Gestures unavailable · Tap for controls', '手势识别不可用，点此手动操作')}</small>}
       </button>
@@ -1054,14 +1175,6 @@ export default function GrandTreeApp() {
               </li>
             ))}
           </ul>
-          {(stage === 'gift' || stage === 'seed') && (
-            <label className="gift-size-control">
-              {t('Gift Size', '礼盒大小')}
-              <input type="range" min="0.42" max="1.15" step="0.01" value={giftSize}
-                onChange={event => setGiftSize(event.currentTarget.valueAsNumber)} />
-              <span>{Math.round(giftSize * 100)}%</span>
-            </label>
-          )}
           <div>
             {stage === 'formed' && !messageVisible && <button type="button" onClick={() => setMessageVisible(true)}>{t('Show Greeting', '显示祝福')}</button>}
             {stage === 'formed' && <button type="button" onClick={lightGreeting}>{t('Light Up Greeting', '点亮祝福')}</button>}
@@ -1070,12 +1183,8 @@ export default function GrandTreeApp() {
           </div>
         </div>
         <div className="scene-toggles">
-          <Recording zh={zh} lockCamera={setCameraLocked} ratio={ratio} open={recordingOpen} toggle={() => setRecordingOpen(value => !value)} select={value => {
-            setRatio(value);
-            setDebugMode(true);
-          }} />
-          <button type="button" aria-controls="gesture-preview" disabled={cameraLocked} aria-expanded={debugMode}
-            onClick={() => setDebugMode(!debugMode)}>{t('Camera', '摄像头')}</button>
+          <Recording zh={zh} cameraOn={cameraOn} toggleCamera={() => setCameraOn(value => !value)}
+            ratio={ratio} select={setRatio} open={recordingOpen} toggle={() => setRecordingOpen(value => !value)} />
           <button type="button" aria-controls="gesture-instructions" aria-expanded={instructionsVisible}
             onClick={() => setInstructionsVisible(value => !value)}>{t('Gesture Guide', '手势指南')}</button>
         </div>

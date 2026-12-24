@@ -1,6 +1,6 @@
 body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #030108; }
 #root, .christmas-stage { width: 100%; height: 100dvh; }
-.christmas-stage { position: relative; overflow: hidden; color: #ffe5f3; }
+.christmas-stage { position: relative; overflow: hidden; color: var(--panel-text); }
 .christmas-canvas { position: absolute; inset: 0; }
 .gift-opening {
   position: absolute;
@@ -43,6 +43,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .gift-interior { animation: gift-interior-light 1.24s ease-out both; }
 .gift-mote { animation: gift-dust-drift linear infinite; }
 .gift-lid-motion { animation: gift-lid-rise .92s cubic-bezier(.21,.63,.32,1) both; transform-origin: 837px 548px; }
+.gift-released-light > g { scale: var(--scene-zoom); transform-origin: 839px 546px; }
 .gift-released-light { animation: gift-light-rise 1.24s cubic-bezier(.21,.72,.31,1) both; }
 @keyframes gift-hover {
   0%, 100% { transform: translateY(calc(9px * var(--gift-size, 1) * var(--gift-hover-direction, 1))) rotate(calc(-.8deg * var(--gift-hover-direction, 1))); }
@@ -90,6 +91,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 }
 @keyframes spiral-enter { from { opacity: 0; } to { opacity: 1; } }
 .spiral-opening .gift-art {
+  transform: translate(-50%, -50%) scale(var(--scene-zoom));
   width: min(max(100%, 177.68dvh), 198vw);
   top: calc(38.15% + min(11.85dvh, 13.2vw));
 }
@@ -215,16 +217,23 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   object-fit: cover;
   transform: scaleX(-1);
 }
+.christmas-stage {
+  --panel-bg: color-mix(in srgb, var(--accent) 16%, #050a10f5);
+  --panel-edge: color-mix(in srgb, var(--accent) 55%, transparent);
+  --panel-text: color-mix(in srgb, var(--accent) 33%, white);
+}
 .scene-controls {
+  pointer-events: none;
   position: absolute;
   right: 10px;
   bottom: 10px;
   z-index: 21;
   display: grid;
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(2, auto);
   gap: 7px 5px;
   max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
 }
+.scene-toggles > button, .gesture-instructions, #recording-panel { pointer-events: auto; }
 .scene-toggles { display: contents; }
 .scene-toggles > button { order: 1; }
 .gesture-instructions, #recording-panel {
@@ -239,25 +248,15 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   overflow: auto;
   box-sizing: border-box;
   padding: 8px;
-  border: 1px solid #f4a6c645;
+  border: 1px solid var(--panel-edge);
   border-radius: 8px;
-  background: #160b16ed;
+  background: var(--panel-bg);
 }
-.gift-size-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 7px;
-  color: #ffe5f3;
-  font: 12px/1.4 system-ui, sans-serif;
-  white-space: nowrap;
-}
-.gift-size-control input { width: clamp(50px, 11vw, 108px); accent-color: var(--ribbon); }
-.scene-controls p { margin: 0 0 7px; color: #ecc4d7; font: 12px/1.45 system-ui, sans-serif; text-shadow: 0 1px 6px #000; }
-.scene-controls button { padding: 4px 7px; min-height: 26px; border: 1px solid #f4a6c645; border-radius: 6px; background: #160b16c7; color: #ffe5f3; font-size: 11px; }
-.scene-toggles button[aria-expanded="true"] { background: #352031; }
+.scene-controls p { margin: 0 0 7px; color: var(--panel-text); font: 12px/1.45 system-ui, sans-serif; text-shadow: 0 1px 6px #000; }
+.scene-controls button { padding: 4px 7px; min-height: 26px; border: 1px solid var(--panel-edge); border-radius: 6px; background: var(--panel-bg); color: var(--panel-text); font-size: 11px; }
+.scene-toggles button[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 28%, #050a10); }
 .gesture-instructions button { margin: 2px 3px 0 0; }
-.scene-controls button:hover { border-color: var(--ribbon); background: #352031; }
+.scene-controls button:hover { border-color: var(--ribbon); background: color-mix(in srgb, var(--accent) 28%, #050a10); }
 .ornament-cursor {
   position: absolute;
   z-index: 16;
@@ -354,6 +353,11 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 }
 
 .color-rail {
+  --step: 46px;
+  --dot: 30px;
+  touch-action: none;
+  --rail-width: 46px;
+  user-select: none;
   position: fixed;
   z-index: 20;
   right: max(10px, env(safe-area-inset-right));
@@ -363,9 +367,9 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   flex-direction: column;
   align-items: center;
   padding: 13px 2px;
-  border: 1px solid #eeeaff30;
+  border: 1px solid var(--panel-edge);
   border-radius: 40px;
-  background: linear-gradient(155deg, #393346b8, #171423cc 65%, #4942569c);
+  background: var(--panel-bg);
   backdrop-filter: blur(14px);
   box-shadow: inset 0 1px 1px #ffffff17, 0 6px 24px #0003;
 }
@@ -374,7 +378,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   height: 68px;
   white-space: nowrap;
   text-align: center;
-  color: #f5efffda;
+  color: var(--panel-text);
   font: 600 10px/1 system-ui, sans-serif;
   letter-spacing: .18em;
   margin-block: 0;
@@ -388,8 +392,13 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .color-rail button {
   display: grid;
   place-items: center;
-  width: 37px;
-  height: 39px;
+  width: var(--rail-width);
+  height: var(--step);
+  position: absolute;
+  translate: 0 calc(var(--slot) * 112%);
+  transform: scale(.78);
+  opacity: .78;
+  transition: transform .44s cubic-bezier(.22,.75,.22,1), opacity .32s;
   border: 0;
   padding: 0;
   background: transparent;
@@ -397,7 +406,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   touch-action: manipulation;
 }
 .color-rail i {
-  width: 20px;
+  width: var(--dot);
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow: inset 0 2px 3px #ffffff87, inset 0 -2px 4px #30204433, 0 2px 5px #0006;
@@ -406,12 +415,29 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .color-rail button[aria-pressed=true] i { outline: 1.5px solid var(--ribbon); outline-offset: 3px; }
 
 @media (hover: hover) { .color-rail button:hover i { transform: scale(1.1); } }
-@media (max-width: 720px), (max-height: 650px) {
-  .color-rail { padding: 6px 0; right: max(6px, env(safe-area-inset-right)); }
-  .color-rail button { width: 34px; height: min(35px, 18dvh); }
-  .color-rail i { width: 17px; }
+.color-scroll {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--rail-width);
+  height: calc(5.4 * var(--step));
+  overflow: clip;
+}
+.color-scroll button[aria-pressed=true] { transform: none; opacity: 1; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .color-scroll button { transition: none; }
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .color-rail {
+    --step: 30px;
+    --dot: 19px;
+    --rail-width: 30px;
+    padding: 4px 0;
+    right: max(6px, env(safe-area-inset-right));
+  }
   .color-rail span { display: none; }
 }
+@media (max-height: 510px) { .color-rail span { display: none; } }
 
 .snowfall {
   position: absolute;
@@ -461,6 +487,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 }
 
 
+.composition { touch-action: none; }
 .composition, .tree-area { position: absolute; inset: 0; }
 .composition[data-ratio] {
   container-type: size;
@@ -482,14 +509,14 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .composition[data-ratio] .spiral-opening .gift-art { top: 50%; }
 #recording-panel {
   box-sizing: border-box;
-  background: #180f1bf5;
+  background: var(--panel-bg);
   backdrop-filter: blur(14px);
-  border: 1px solid #ffe2ef30;
+  border: 1px solid var(--panel-edge);
   border-radius: 14px;
   padding: 13px;
   box-shadow: 0 6px 30px #0005;
 }
-.record-label { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 12px; color: #efd1e0; margin-bottom: 8px; }
+.record-label { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--panel-text); margin-bottom: 8px; }
 .record-row { display: flex; gap: 6px; align-items: center; }
 .record-row + .record-row { margin-top: 10px; }
 .record-row button {
@@ -497,7 +524,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   white-space: nowrap;
   text-align: center;
   font-size: 13px;
-  color: #fff3f8;
+  color: var(--panel-text);
   min-height: 36px;
   align-content: center;
 }
@@ -512,7 +539,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 }
 .scene-toggles button:disabled { opacity: .5; cursor: default; }
 #recording-panel button[aria-pressed=true], #recording-panel .record-start {
-  color: #301522;
+  color: #10151b;
   background: color-mix(in srgb, var(--accent) 45%, white);
 }
 .record-dot {
@@ -563,7 +590,7 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   inset: 0 0 auto;
   height: var(--camera-height);
   background: #15111b;
-  color: #ffe5f3;
+  color: var(--panel-text);
   font-size: 13px;
   z-index: 16;
 }
@@ -581,14 +608,14 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
   width: max-content;
   max-width: min(88%, 460px);
   padding: 8px 15px;
-  background: #130f1bc9;
-  border: 1px solid #ffffff26;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-edge);
   border-radius: 18px;
-  color: #fff7fa;
+  color: var(--panel-text);
   font: 500 13px/1.45 system-ui, sans-serif;
   backdrop-filter: blur(10px);
 }
-.live-hint small { display: block; color: #ffdeed; font-size: 11px; }
+.live-hint small { display: block; color: var(--panel-text); font-size: 11px; }
 .language-switch {
   display: flex;
   align-items: center;
@@ -598,18 +625,18 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 }
 .language-switch span { margin-right: auto; }
 .language-switch button { margin: 0; min-height: 30px; }
-.language-switch button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 45%, white); color: #301522; }
+.language-switch button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 45%, white); color: #10151b; }
 .gesture-steps {
   list-style: none;
   margin: 0 0 9px;
   padding: 0;
   font: 12px/1.55 system-ui, sans-serif;
-  color: #fff5fb;
+  color: var(--panel-text);
 }
 .gesture-steps li { position: relative; padding-left: 13px; }
 .gesture-steps li + li { margin-top: 6px; }
-.gesture-steps li::before { content: '–'; position: absolute; left: 0; color: var(--ribbon); }
-.gesture-steps strong { color: var(--ribbon); margin-right: 5px; }
+.gesture-steps li::before { content: '–'; position: absolute; left: 0; color: var(--accent); }
+.gesture-steps strong { color: var(--accent); margin-right: 5px; }
 @media (max-height: 510px) and (min-width: 620px) {
   .live-hint { left: 12px; transform: none; max-width: calc(100% - 340px); }
 }
@@ -623,10 +650,74 @@ body, html { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .scene-controls :is(button, a, input), .live-hint, .color-rail button {
   -webkit-tap-highlight-color: transparent;
 }
-.scene-controls :is(.gesture-instructions, #recording-panel) {
-  background: color-mix(in srgb, var(--accent) 8%, #090812f5);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+.language-switch span { color: var(--panel-text); }
+
+.camera-row { align-items: center; }
+#recording-panel .camera-row button {
+  position: relative;
+  width: 62px;
+  min-height: 28px;
+  padding: 0 4px 0 29px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accent) 24%, #15191e);
+  color: white;
 }
-.scene-controls :is(p, .record-label, .language-switch span, button:not([aria-pressed=true], .record-start)) {
-  color: color-mix(in srgb, var(--accent) 33%, white);
+#recording-panel .camera-row button[aria-checked=true] {
+  background: var(--accent);
+  color: #10151b;
+  padding: 0 29px 0 4px;
+}
+.camera-row button::after {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 27px;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 1px 4px #0003;
+  transition: transform .16s;
+}
+.camera-row button[aria-checked=true]::after { transform: translateX(29px); }
+
+#recording-panel { min-height: 0; overflow-y: auto; }
+@media (pointer: fine) and (min-width: 601px) {
+  .scene-controls { right: 16px; bottom: 16px; max-height: calc(100dvh - 32px); }
+  .gesture-instructions, #recording-panel {
+    width: clamp(310px, 25vw, 368px);
+    right: 60px;
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .scene-controls button { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+  .gesture-steps, .record-label, .language-switch, .record-row a, .scene-controls p { font-size: 15px; }
+  .gesture-steps li + li { margin-top: 9px; }
+  .camera-row { margin-bottom: 12px; }
+  #recording-panel .camera-row button { width: 70px; min-height: 32px; font-size: 13px; }
+  .camera-row button::after { width: 31px; }
+  .camera-row button[aria-checked=true]::after { transform: translateX(33px); }
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .gesture-instructions, #recording-panel {
+    right: 36px;
+    padding: 8px;
+    width: min(236px, calc(100vw - 60px));
+    max-height: 32dvh;
+  }
+  .scene-controls { max-height: 78dvh; }
+  .gesture-steps {
+    line-height: 1.35;
+    margin-bottom: 5px;
+    max-height: 6.75em;
+    overflow-y: auto;
+  }
+  .scene-controls:has(#recording-panel:not([hidden])) .gesture-steps { max-height: 4.05em; }
+  .gesture-steps li + li { margin-top: 3px; }
+  .record-row + .record-row { margin-top: 6px; }
+  .record-label, .language-switch { margin-bottom: 5px; }
+  .scene-toggles button { min-height: 32px; }
+}
+
+@media (max-width: 600px) and (min-height: 620px) {
+  #recording-panel { right: 0; }
+  .scene-controls:not(:has(#recording-panel:not([hidden]))) .gesture-instructions { right: 0; }
 }

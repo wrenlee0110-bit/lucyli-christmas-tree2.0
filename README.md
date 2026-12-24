@@ -8,7 +8,7 @@ Unwrap a glowing gift, draw a spiral of light and watch it grow into a Christmas
 
 ## Pick a color
 
-Click any picture to open that tree. You can switch colors at any time using the dots on the right.
+Click any picture to open that tree. The carousel on the right shows all five colors. Tap a dot, swipe vertically or scroll over it to change the color of the scene and controls.
 
 | Pink | Baby Blue |
 | --- | --- |
@@ -18,7 +18,7 @@ Click any picture to open that tree. You can switch colors at any time using the
 
 ## Play without a camera
 
-Click the gift to begin. Open **Gesture Guide** and use the buttons to trace the light, release stardust, grow the tree, decorate it and light up the greeting. Move your pointer through the decorated branches to scatter the particles. Drag to rotate the tree and scroll to zoom.
+Click the gift to begin. Open **Gesture Guide** and use the buttons to trace the light, release stardust, grow the tree, decorate it and light up the greeting. Move your pointer through the decorated branches to scatter the particles. Drag to rotate the tree. Pinch or scroll over the scene to zoom at any stage, starting with the gift.
 
 ## Play with your hands
 
@@ -36,15 +36,15 @@ Allow camera access when prompted. Keep your hands in view and try these gesture
 | Form a heart with both hands | Light up the greeting and hearts |
 | Pinch your thumb and index finger near the top of the frame and move sideways | Sprinkle snow along your path |
 
-Hand tracking runs in your browser with MediaPipe. The first load needs an internet connection to fetch the tracking model and runtime. **Camera** toggles the preview. To play without camera access, decline the browser prompt.
+Hand tracking runs in your browser with MediaPipe. The first load needs an internet connection to fetch the tracking model and runtime. Open **Recording** and turn **Camera** off to stop the camera and hand tracking. To play without camera access, decline the browser prompt.
 
 ## Gesture hints and recording
 
-Open **Gesture Guide** to choose English or 中文. The hint at the top follows the current step. You can keep the guide and **Recording** open together. Neither the panels nor the hints appear in the video.
+Each visit starts in English. Open **Gesture Guide** to switch to 中文 or back to English. On touchscreens, tap outside the panels to close both. The hint at the top follows the current step. You can keep the guide and **Recording** open together. Neither the panels nor the hints appear in the video.
 
 Choose **Original** for the full scene with a camera inset, or **3:4** (1080 × 1440) or **9:16** (1080 × 1920) for the camera above the tree. Press **Record**, then **Pause** or **Resume** as needed. **Export** ends the recording.
 
-With the camera visible, Export saves three silent clips with a shared ID. **Combined** uses the selected layout, **Camera** includes the full mirrored camera view, and **Tree** contains the scene alone. Hide the camera before recording to save only the tree. Recording runs in the browser. If automatic downloads are blocked, use the individual links before starting a new recording. The format is MP4 or WebM depending on browser support.
+With the camera visible, Export saves three silent clips with a shared ID. **Combined** uses the selected layout, **Camera** includes the full mirrored camera view, and **Tree** contains the scene alone. Turn the camera off before recording to save only the tree. Recording runs in the browser. If automatic downloads are blocked, use the individual links before starting a new recording. The format is MP4 or WebM depending on browser support.
 
 ## Run locally
 
