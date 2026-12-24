@@ -40,7 +40,7 @@ Hand tracking runs in your browser with MediaPipe. The first load needs an inter
 
 ## Gesture hints and recording
 
-Each visit starts in English. Open **Gesture Guide** to switch to 中文 or back to English. On touchscreens, tap outside the panels to close both. The hint at the top follows the current step. You can keep the guide and **Recording** open together. Neither the panels nor the hints appear in the video.
+Each visit starts in English. Open **Gesture Guide** to switch to 中文 or back to English. On touchscreens, tap outside the panels to close one at a time. Gesture Guide closes first, followed by Recording on the next tap. The hint at the top follows the current step. You can keep the guide and **Recording** open together. Neither the panels nor the hints appear in the video.
 
 Choose **Original** for the full scene with a camera inset, or **3:4** (1080 × 1440) or **9:16** (1080 × 1920) for the camera above the tree. Press **Record**, then **Pause** or **Resume** as needed. **Export** ends the recording.
 

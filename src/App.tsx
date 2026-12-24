@@ -880,6 +880,12 @@ export default function GrandTreeApp() {
   function stepColor(direction: number) {
     selectTheme(themes[(colorIndex + direction + themes.length) % themes.length].id);
   }
+  function swipeColor(y: number) {
+    const distance = swipe.current.y - y;
+    if (swipe.current.moved || Math.abs(distance) < 14) return;
+    swipe.current.moved = true;
+    stepColor(Math.sign(distance));
+  }
   function scrollColors(event: React.WheelEvent) {
     if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
     const gesture = wheel.current;
@@ -935,8 +941,8 @@ export default function GrandTreeApp() {
     if (!start || event.touches.length) return;
     const end = event.changedTouches[0];
     if (Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) > 10) return;
-    setRecordingOpen(false);
-    setInstructionsVisible(false);
+    if (instructionsVisible) setInstructionsVisible(false);
+    else setRecordingOpen(false);
   }
   const [messageVisible, setMessageVisible] = useState(false);
   const snowLayer = useRef<HTMLDivElement>(null);
@@ -1046,17 +1052,20 @@ export default function GrandTreeApp() {
       style={{ '--ribbon': ribbon, '--accent': themes.find(item => item.id === theme)?.color } as React.CSSProperties}>
       <div className="color-rail" role="group" aria-label={t('Christmas tree color', '圣诞树颜色')}
         onWheel={scrollColors}
+        onTouchStart={event => {
+          swipe.current = { y: event.touches[0].clientY, moved: event.touches.length !== 1 };
+        }}
+        onTouchMove={event => {
+          if (event.touches.length === 1) swipeColor(event.touches[0].clientY);
+        }}
+        onTouchEnd={event => swipeColor(event.changedTouches[0].clientY)}
         onPointerDown={event => {
-          if (!event.isPrimary) return;
+          if (!event.isPrimary || event.pointerType === 'touch') return;
           swipe.current = { y: event.clientY, moved: false };
           (event.target as Element).setPointerCapture(event.pointerId);
         }}
         onPointerUp={event => {
-          if (!event.isPrimary) return;
-          const distance = swipe.current.y - event.clientY;
-          if (Math.abs(distance) < 30) return;
-          swipe.current.moved = true;
-          stepColor(Math.sign(distance));
+          if (event.isPrimary && event.pointerType !== 'touch') swipeColor(event.clientY);
         }}
         onKeyDown={event => {
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
